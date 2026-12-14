@@ -1,0 +1,412 @@
+<title>Dukaan shop manager</title>
+<meta name="claude:search" content="Inventory, billing and profit app for small shops, like a POS or stock register. Make bills with cash, UPI, card or credit, track stock and low stock, turn WhatsApp order messages into draft bills, and make barcode labels. Teal and white counter-style layout.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* layout: sticky top nav strip, one column of panels; billing is two columns on wide screens */
+:root{--bg:#f2f6f5;--panel:#fff;--fg:#14262a;--mut:#5b7075;--line:#d5e1df;--acc:#0b7266;--on:#fff;--soft:#e1f0ed;--bad:#b3261e;--warn:#8a5a00;--warnbg:#fdf0d2;
+--head:'Space Grotesk',system-ui,sans-serif;--body:Inter,system-ui,sans-serif;--mono:ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1718;--panel:#162224;--fg:#e4eeec;--mut:#94aaac;--line:#2a3b3e;--acc:#4cc3b0;--on:#06211d;--soft:#1b3532;--bad:#ff8a80;--warn:#f2c265;--warnbg:#3a2e12;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1718;--panel:#162224;--fg:#e4eeec;--mut:#94aaac;--line:#2a3b3e;--acc:#4cc3b0;--on:#06211d;--soft:#1b3532;--bad:#ff8a80;--warn:#f2c265;--warnbg:#3a2e12;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);line-height:1.45}
+.wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--panel);border-bottom:1px solid var(--line);z-index:5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--panel);z-index:10}
+.brand{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding-top:10px}
+h1,h2,h3{font-family:var(--head);margin:0;text-wrap:balance}h1{font-size:19px}h2{font-size:17px}h3{font-size:14px}
+nav{display:flex;gap:4px;overflow-x:auto;padding-block:8px}
+nav a{white-space:nowrap;text-decoration:none;color:var(--mut);padding:6px 12px;border-radius:8px;font-weight:500}
+nav a.on{background:var(--acc);color:var(--on)}
+main{padding-block:16px 60px;display:flex;flex-direction:column;gap:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.note{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}.sb{justify-content:space-between;align-items:center}
+.grow{flex:1 1 160px;min-width:0}
+.two{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}@media(min-width:800px){.two{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}}
+.stats{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}@media(min-width:800px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font:700 22px var(--head);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stat span,.mut,label{color:var(--mut);font-size:12.5px}
+label{display:flex;flex-direction:column;gap:3px;flex:1 1 130px;min-width:0}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%;min-width:0}
+input[type=checkbox]{width:auto}
+button,.btn{font:600 13px var(--body);background:var(--soft);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;text-decoration:none;display:inline-block}
+button.pri,.btn.pri{background:var(--acc);color:var(--on);border-color:var(--acc)}
+button.bad{color:var(--bad)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}th{font-size:12px;color:var(--mut);font-weight:500}
+td.n,th.n{text-align:right}
+.tag{font-size:11.5px;font-weight:600;border-radius:99px;padding:2px 8px;background:var(--soft);white-space:nowrap}
+.tag.bad{color:var(--bad)}.tag.warn{background:var(--warnbg);color:var(--warn)}
+.total{font:700 28px var(--head);font-variant-numeric:tabular-nums}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;max-height:340px;overflow:auto}
+.pick button{text-align:left;font-weight:500;background:var(--bg)}
+.pay{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.pay button.on{background:var(--acc);color:var(--on)}
+.bars{display:flex;gap:8px;align-items:flex-end;height:150px}
+.bars div{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mut)}
+.bars i{width:100%;max-width:46px;background:var(--acc);border-radius:4px 4px 0 0}.bars i.neg{background:var(--bad)}
+#receipt{background:#fff;color:#000;font:12px/1.4 var(--mono);padding:12px;border-radius:4px;max-width:320px;width:100%;margin:0 auto}
+#receipt table td,#receipt table th{border-bottom:1px dashed #999;color:#000;padding:3px 2px;font-size:11.5px}
+.labels{display:flex;flex-wrap:wrap;gap:8px}.lab{background:#fff;color:#000;border:1px dashed #999;padding:6px;text-align:center;font-size:11px;width:180px}.lab svg{max-width:100%}
+dialog{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:14px;width:min(560px,calc(100vw - 24px));max-height:90vh;padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:9px;z-index:30;max-width:90vw}
+video{width:100%;border-radius:8px}
+#printarea{display:none}
+@media print{body>*{display:none!important}#printarea{display:block!important;background:#fff;color:#000}body,body::before{background:#fff}#printarea #receipt{max-width:none;margin:0}}
+</style>
+
+<header><div class="wrap"><div class="brand"><h1 id="shopName">Dukaan</h1><span class="mut" id="sync">Loading</span></div><nav id="nav"></nav></div></header>
+<main class="wrap" id="main"><div class="panel">Opening your shop…</div></main>
+<dialog id="dlg"></dialog>
+<div id="toast" hidden></div>
+<div id="printarea"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.5/JsBarcode.all.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const dt=t=>{const d=new Date(t);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()+' '+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})};
+const money=n=>(S.cfg.currency||'₹')+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+const SERVER=!!window.SHOP_SERVER, HOSTED_BY_CLAUDE=!!window.claude;
+const TYPES=['Grocery / Kirana','Medical / Pharmacy','Clothing / Footwear','Electronics / Mobile','Hardware','Restaurant / Bakery','Stationery / Books','Other'];
+const PAY={cash:'Cash',upi:'UPI',card:'Card',credit:'Credit'};
+
+function blank(){return{cfg:{name:'My Shop',type:TYPES[0],address:'',phone:'',gstin:'',upi:'',currency:'₹',gstIncl:true,paper:'80mm',nextNo:1,notify:true,sound:true,footer:'Thank you! Visit again.'},
+products:[],invoices:[],customers:[],orders:[],expenses:[]}}
+function sample(){const s=blank();s.sample=true;const P=(name,sku,cat,unit,cost,price,gst,qty,low,extra={})=>({id:uid()+sku,name,sku,cat,unit,cost,price,gst,qty,low,variant:'',expiry:'',supplier:'',...extra});
+s.products=[P('Sugar','890100001','Grocery','kg',38,45,5,40,10),P('Basmati Rice','890100002','Grocery','kg',82,110,5,6,10),P('Toor Dal','890100003','Grocery','kg',120,150,5,22,8),P('Sunflower Oil 1L','890100004','Grocery','pc',125,148,5,18,6),P('Maggi Noodles 70g','890100005','Snacks','pc',12,14,12,96,24),P('Amul Milk 500ml','890100006','Dairy','pc',29,33,0,4,12,{expiry:ymd(Date.now()+2*864e5)}),P('Bath Soap','890100007','Care','pc',28,38,18,35,10)];return s}
+
+/* ---------- storage: own server, Claude database, or this browser ---------- */
+let S=blank(), ver=0, db=null, downloads=null, pin='';
+try{pin=localStorage.getItem('pin')||''}catch(e){}
+const local={get(){try{return JSON.parse(localStorage.getItem('dukaan'))}catch(e){return null}},set(x){try{localStorage.setItem('dukaan',JSON.stringify(x));return true}catch(e){return false}}};
+async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'content-type':'application/json','x-pin':encodeURIComponent(pin),...opt.headers}});
+ if(r.status===401||r.status===429){const e=new Error('pin');e.pin=true;e.wait=r.status===429;throw e}return r}
+const Store={
+ async load(){
+  if(SERVER){const r=await api('/api/state');if(!r.ok)throw new Error('server');return await r.json()}
+  if(db){const h=await db.doc('shop/head').get();if(!h.exists)return{v:0,data:null};const{v,slot,n}=h.data();let t='';
+   for(let i=0;i<n;i++){const p=await db.doc('shop/'+slot+i).get();if(!p.exists)throw new Error('part missing');t+=p.data().t}return{v,data:JSON.parse(t)}}
+  const x=local.get();return x||{v:0,data:null}},
+ async save(data,v){
+  if(SERVER){const r=await api('/api/state',{method:'PUT',body:JSON.stringify({v,data})});if(r.status===409)return false;if(!r.ok)throw new Error('server');return true}
+  if(db){const h=await db.doc('shop/head').get();const cur=h.exists?h.data():{v:0,slot:'b'};if(cur.v!==v)return false;
+   const slot=cur.slot==='a'?'b':'a',t=JSON.stringify(data),n=Math.ceil(t.length/60000)||1;
+   for(let i=0;i<n;i++)await db.doc('shop/'+slot+i).set({t:t.slice(i*60000,(i+1)*60000)});
+   await db.doc('shop/head').set({v:v+1,slot,n});return true}
+  const x=local.get();if(x&&x.v!==v)return false;if(!local.set({v:v+1,data}))throw new Error('storage');return true}
+};
+let chain=Promise.resolve();
+/* every change goes through commit: if another device saved first, reload and apply the change again */
+function commit(fn){const p=chain.then(async()=>{
+  for(let i=0;i<4;i++){const next=JSON.parse(JSON.stringify(S));const out=fn(next);delete next.sample_tmp;
+   if(await Store.save(next,ver)){S=next;ver++;status('Saved');return out}
+   const l=await Store.load();ver=l.v;S=l.data||blank()}
+  throw new Error('busy')});
+ chain=p.catch(e=>{status('Not saved');toast(e.message==='storage'?'Could not save: browser storage is blocked or full. Download a backup.':'Could not save. Check the connection and try again.')});
+ return p}
+function status(t){$('#sync').textContent=t+(SERVER?' · server':db?' · cloud':' · this device only')}
+
+/* ---------- alerts ---------- */
+let tt;function toast(m){const e=$('#toast');e.textContent=m;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3500)}
+function alertUser(title,body){toast(title+': '+body);
+ if(S.cfg.sound){try{const a=new AudioContext(),o=a.createOscillator();o.frequency.value=880;o.connect(a.destination);o.start();o.stop(a.currentTime+.18);o.onended=()=>a.close()}catch(e){}}
+ if(S.cfg.notify&&window.Notification&&Notification.permission==='granted'){try{new Notification(title,{body})}catch(e){}}}
+
+/* ---------- business logic ---------- */
+const low=()=>S.products.filter(p=>p.qty<=p.low);
+const expiring=()=>S.products.filter(p=>p.expiry&&p.qty>0&&new Date(p.expiry)-Date.now()<30*864e5);
+function calc(items,discAmt,incl){
+ const sub=r2(items.reduce((a,l)=>a+l.price*l.qty,0));const d=Math.min(Math.max(num(discAmt),0),sub);const f=sub?(sub-d)/sub:0;
+ let tax=0,net=0,cost=0;for(const l of items){const g=l.price*l.qty*f;const t=incl?g*l.gst/(100+l.gst):g*l.gst/100;tax+=t;net+=incl?g-t:g;cost+=l.cost*l.qty}
+ return{sub,disc:r2(d),tax:r2(tax),total:r2(incl?sub-d:sub-d+tax),profit:r2(net-cost)}}
+const live=()=>S.invoices.filter(i=>!i.cancelled);
+function month(m){const inv=live().filter(i=>ymd(i.at).startsWith(m)),exp=S.expenses.filter(e=>e.date.startsWith(m)).reduce((a,e)=>a+e.amt,0);
+ const sales=inv.reduce((a,i)=>a+i.total,0),gross=inv.reduce((a,i)=>a+i.profit,0);
+ return{m,bills:inv.length,sales:r2(sales),gross:r2(gross),exp:r2(exp),net:r2(gross-exp),inv}}
+const lastMonths=n=>Array.from({length:n},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-(n-1-i));return ymd(d).slice(0,7)});
+
+/* ---------- WhatsApp message -> order lines ---------- */
+const STOP=new Set(['kg','g','gm','gram','grams','ml','l','ltr','litre','liter','pc','pcs','piece','pieces','packet','packets','pkt','x','of','please','pls','send','bhej','do','chahiye','and','aur']);
+const words=s=>s.toLowerCase().replace(/(\d)([a-z])/g,'$1 $2').split(/[^a-z0-9ऀ-ॿ.]+/).map(w=>w.replace(/^\.+|\.+$/g,'')).filter(Boolean).map(w=>w.length>3&&w.endsWith('s')?w.slice(0,-1):w);
+const NUMW={one:1,two:2,three:3,four:4,five:5,half:.5,ek:1,teen:3,char:4,paanch:5,aadha:.5};
+function parseOrder(text,products){
+ const items=[],unknown=[];
+ for(const seg of String(text).split(/\n|,|;|\+|&|\band\b|\baur\b/i).map(x=>x.trim()).filter(Boolean)){
+  const w=words(seg);let best=null,score=0,tie=false;
+  for(const p of products){const pw=words(p.name).filter(x=>!STOP.has(x)&&!/^[\d.]+$/.test(x));if(!pw.length)continue;
+   const hit=pw.filter(x=>w.includes(x)).length;if(!hit)continue;const s=hit/pw.length+hit/100;
+   if(s>score){best=p;score=s;tie=false}else if(s===score)tie=true}
+  if(!best||tie||score<.5){unknown.push(seg);continue}
+  let rest=seg.toLowerCase();
+  for(const m of best.name.toLowerCase().match(/\d+(\.\d+)?\s*(kg|gm|g|ml|ltr|l)\b/g)||[])rest=rest.replace(new RegExp(m.replace(/\s*(?=[a-z])/,'\\s*')+'\\b'),' ');
+  let qty=1;const m=rest.match(/(\d+(?:\.\d+)?)\s*(kg|grams?|gm|g|ml|litres?|liters?|ltr|l)?\b/);
+  if(m){qty=num(m[1]);const u=m[2]||'';if(/^(g|gm|gram|grams)$/.test(u)&&best.unit==='kg')qty/=1000;if(u==='ml'&&best.unit==='L')qty/=1000}
+  else{const k=words(rest).find(x=>x in NUMW);if(k)qty=NUMW[k]}
+  items.push({pid:best.id,qty})}
+ return{items,unknown}}
+function addOrder(o){return commit(s=>{if(o.wid&&s.orders.some(x=>x.wid===o.wid))return false;
+ const p=parseOrder(o.text,s.products);s.orders.unshift({id:uid(),wid:o.wid||'',name:o.name||'',phone:o.phone||'',text:o.text,at:o.at||Date.now(),status:'new',...p});
+ upsertCustomer(s,o.name,o.phone);return true})}
+function upsertCustomer(s,name,phone){phone=String(phone||'').trim();name=String(name||'').trim();if(!name&&!phone)return null;
+ let c=s.customers.find(x=>phone?x.phone===phone:x.name.toLowerCase()===name.toLowerCase());
+ if(!c){c={id:uid(),name:name||phone,phone,due:0};s.customers.push(c)}else if(name)c.name=name;return c}
+
+/* ---------- views ---------- */
+const NAV={home:'Dashboard',billing:'New bill',orders:'WhatsApp orders',bills:'Bills',stock:'Stock',customers:'Customers',expenses:'Expenses',reports:'Reports',barcode:'Barcodes',setup:'Settings'};
+let page='home';
+let cart=newCart();function newCart(){return{items:[],name:'',phone:'',dp:'',da:'',mode:'cash',paid:'',ref:'',orderId:''}}
+function render(){
+ page=location.hash.slice(1) in NAV?location.hash.slice(1):'home';
+ $('#shopName').textContent=S.cfg.name;
+ const n=S.orders.filter(o=>o.status==='new').length;
+ $('#nav').innerHTML=Object.entries(NAV).map(([k,v])=>`<a href="#${k}" class="${k===page?'on':''}">${v}${k==='orders'&&n?' ('+n+')':''}</a>`).join('');
+ $('#main').innerHTML=(S.sample?`<div class="note"><span>These are example products so you can try the app. They are not your stock.</span><button data-a="clearSample">Remove examples</button></div>`:'')+V[page]();
+ if(AFTER[page])AFTER[page]()}
+const table=(head,rows,empty)=>rows.length?`<div class="scroll"><table><tr>${head.map(h=>`<th class="${h[0]==='>'?'n':''}">${h.replace('>','')}</th>`).join('')}</tr>${rows.join('')}</table></div>`:`<p class="mut">${empty}</p>`;
+const field=(label,id,val,type='text',extra='')=>`<label>${label}<input id="${id}" type="${type}" value="${esc(val)}" ${type==='number'?'step="any" min="0"':''} ${extra}></label>`;
+
+const V={
+home(){const m=month(ymd(Date.now()).slice(0,7)),today=live().filter(i=>ymd(i.at)===ymd(Date.now())),hist=lastMonths(6).map(month),max=Math.max(1,...hist.map(h=>Math.abs(h.net)));
+ return`<div class="stats">
+ <div class="stat"><span>Sales today</span><b>${money(today.reduce((a,i)=>a+i.total,0))}</b><span>${today.length} bills</span></div>
+ <div class="stat"><span>Net profit this month</span><b>${money(m.net)}</b><span>Sales ${money(m.sales)}</span></div>
+ <div class="stat"><span>Stock value at cost</span><b>${money(S.products.reduce((a,p)=>a+p.cost*Math.max(p.qty,0),0))}</b><span>${S.products.length} products</span></div>
+ <div class="stat"><span>Customers owe you</span><b>${money(S.customers.reduce((a,c)=>a+c.due,0))}</b><span>${low().length} low stock items</span></div></div>
+ <div class="two"><div class="panel"><h2>Low stock</h2>${table(['Item','>Left','>Alert at',''],low().map(p=>`<tr><td>${esc(p.name)}</td><td class="n"><span class="tag ${p.qty<=0?'bad':'warn'}">${p.qty} ${esc(p.unit)}</span></td><td class="n">${p.low}</td><td><button data-a="stockIn" data-id="${p.id}">Add stock</button></td></tr>`),'Nothing is running low.')}</div>
+ <div class="panel"><h2>Expiring within 30 days</h2>${table(['Item','Expiry'],expiring().map(p=>`<tr><td>${esc(p.name)}</td><td><span class="tag ${p.expiry<ymd(Date.now())?'bad':'warn'}">${esc(p.expiry)}</span></td></tr>`),'No expiry dates are near.')}</div></div>
+ <div class="panel"><h2>Net profit, last 6 months</h2><div class="bars">${hist.map(h=>`<div title="${money(h.net)}"><span>${h.net?Math.round(h.net).toLocaleString('en-IN'):0}</span><i class="${h.net<0?'neg':''}" style="height:${Math.abs(h.net)/max*75}%"></i><span>${new Date(h.m+'-02').toLocaleString('en',{month:'short'})}</span></div>`).join('')}</div></div>`},
+
+billing(){return`<div class="two"><div class="panel"><div class="row sb"><h2>Add items</h2><div class="row">${canLive()?'<button class="pri" data-a="camera">Scan with camera</button>':''}<button data-a="photo">Take photo of barcode</button></div></div>
+ <input id="q" placeholder="Search name, or scan / type barcode and press Enter" autocomplete="off"><div class="pick" id="pick"></div></div>
+ <div class="panel"><h2>Bill</h2><div class="row">${field('Customer name','cName',cart.name)}${field('Mobile / WhatsApp','cPhone',cart.phone,'tel')}</div>
+ <p class="mut">Date and time: ${dt(Date.now())}</p><div id="cart"></div>
+ <div class="row">${field('Discount %','dp',cart.dp,'number')}${field('Discount amount','da',cart.da,'number')}</div>
+ <div id="sum"></div>
+ <div class="pay">${Object.entries(PAY).map(([k,v])=>`<button data-a="mode" data-id="${k}" class="${cart.mode===k?'on':''}">${v}</button>`).join('')}</div>
+ <div id="payBox"></div>
+ <div class="row"><button class="pri grow" data-a="checkout">Save bill</button><button data-a="newBill">Clear</button></div></div></div>`},
+
+orders(){return`<div class="panel"><h2>Add a WhatsApp order</h2><p class="mut">${SERVER?'Messages to your WhatsApp Business number appear below by themselves once the webhook is connected (see Settings).':'Automatic import needs the server version with a WhatsApp Business number (see Settings). Here, copy the customer’s message and paste it below.'}</p>
+ <div class="row">${field('Customer name','oName','')}${field('Mobile','oPhone','','tel')}</div><textarea id="oText" rows="3" placeholder="2 kg sugar, 5 maggi, 1 sunflower oil"></textarea>
+ <div class="row"><button class="pri" data-a="addOrder">Create order</button></div></div>
+ ${S.orders.filter(o=>o.status==='new').map(o=>{const lines=o.items.map(l=>{const p=S.products.find(x=>x.id===l.pid);return p?{...l,p}:null}).filter(Boolean),total=lines.reduce((a,l)=>a+l.p.price*l.qty,0);
+  return`<div class="panel"><div class="row sb"><h3>${esc(o.name||'Customer')} <span class="mut">${esc(o.phone)} · ${dt(o.at)}</span></h3><span class="tag">Draft bill ${money(total)}</span></div>
+  <p style="white-space:pre-wrap;margin:0;overflow-wrap:anywhere">${esc(o.text)}</p>${table(['Matched item','>Qty','>Amount'],lines.map(l=>`<tr><td>${esc(l.p.name)}</td><td class="n">${l.qty} ${esc(l.p.unit)}</td><td class="n">${money(l.p.price*l.qty)}</td></tr>`),'No items matched your stock.')}
+  ${o.unknown.length?`<p><span class="tag warn">Check by hand</span> ${o.unknown.map(esc).join(' · ')}</p>`:''}
+  <div class="row"><button class="pri" data-a="openOrder" data-id="${o.id}">Open in billing</button><button class="bad" data-a="dropOrder" data-id="${o.id}">Reject</button></div></div>`}).join('')||'<div class="panel mut">No new orders.</div>'}`},
+
+bills(){return`<div class="panel"><h2>Bills</h2><input id="bq" placeholder="Search bill number, name or mobile"><div id="blist"></div></div>`},
+
+stock(){return`<div class="panel"><div class="row sb"><h2>Stock</h2><div class="row"><button class="pri" data-a="editProduct">Add product</button><button data-a="importCsv">Import CSV</button><button data-a="exportProducts">Export CSV</button><button data-a="reorder">Reorder list</button></div></div>
+ <div class="row"><input id="sq" class="grow" placeholder="Search name, barcode or category"><label style="flex:none;flex-direction:row;gap:6px;align-items:center"><input type="checkbox" id="lowOnly"> Low stock only</label></div><div id="slist"></div></div>`},
+
+customers(){return`<div class="panel"><h2>Customers</h2>${table(['Name','Mobile','>Bills','>Spent','>Due',''],S.customers.map(c=>{const b=live().filter(i=>i.cid===c.id);
+ return`<tr><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td class="n">${b.length}</td><td class="n">${money(b.reduce((a,i)=>a+i.total,0))}</td><td class="n">${c.due>0?`<span class="tag warn">${money(c.due)}</span>`:money(0)}</td><td>${c.due>0?`<button data-a="receive" data-id="${c.id}">Receive</button> `:''}${c.due>0&&c.phone?`<a class="btn" target="_blank" rel="noopener" href="${wa(c.phone,`Hello ${c.name}, your balance at ${S.cfg.name} is ${money(c.due)}. Thank you.`)}">Remind</a>`:''}</td></tr>`}),'Customers are added when you bill them or they send an order.')}</div>`},
+
+expenses(){return`<div class="panel"><h2>Expenses</h2><div class="row">${field('What for (rent, salary, electricity)','eName','')}${field('Amount','eAmt','','number')}${field('Date','eDate',ymd(Date.now()),'date')}<button class="pri" data-a="addExpense">Add expense</button></div>
+ ${table(['Date','For','>Amount',''],[...S.expenses].sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(e.name)}</td><td class="n">${money(e.amt)}</td><td><button class="bad" data-a="delExpense" data-id="${e.id}">Delete</button></td></tr>`),'No expenses yet. They are subtracted from monthly profit.')}</div>`},
+
+reports(){const rows=lastMonths(12).map(month).reverse(),cur=rows[0],modes={},top={};
+ for(const i of cur.inv){modes[i.mode]=(modes[i.mode]||0)+i.total;for(const l of i.items)top[l.name]=(top[l.name]||0)+l.qty}
+ return`<div class="panel"><div class="row sb"><h2>Monthly profit</h2><button data-a="exportSales">Export sales CSV</button></div>${table(['Month','>Bills','>Sales','>Gross profit','>Expenses','>Net profit'],rows.map(r=>`<tr><td>${r.m}</td><td class="n">${r.bills}</td><td class="n">${money(r.sales)}</td><td class="n">${money(r.gross)}</td><td class="n">${money(r.exp)}</td><td class="n"><b>${money(r.net)}</b></td></tr>`),'')}<p class="mut">Gross profit is the selling price without GST, after discount, minus cost price.</p></div>
+ <div class="two"><div class="panel"><h2>This month by payment</h2>${table(['Method','>Amount'],Object.entries(modes).map(([k,v])=>`<tr><td>${PAY[k]}</td><td class="n">${money(v)}</td></tr>`),'No bills this month.')}</div>
+ <div class="panel"><h2>Best sellers this month</h2>${table(['Item','>Sold'],Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${r2(v)}</td></tr>`),'No sales yet.')}</div></div>`},
+
+barcode(){return`<div class="panel"><h2>Barcode maker</h2><div class="row"><label>Product<select id="bp">${S.products.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>${field('Number of labels','bn',12,'number')}<button class="pri" data-a="labels">Make labels</button><button data-a="printLabels">${HOSTED_BY_CLAUDE?'Download labels':'Print labels'}</button></div><p class="mut">Products without a barcode get one automatically.</p><div class="labels" id="labels"></div></div>`},
+
+setup(){const c=S.cfg;return`<div class="panel"><h2>Shop details</h2><div class="row">${field('Shop name','name',c.name)}<label>Shop type<select id="type">${TYPES.map(t=>`<option ${t===c.type?'selected':''}>${t}</option>`).join('')}</select></label>${field('Phone','phone',c.phone)}</div>
+ <div class="row">${field('Address','address',c.address)}${field('GSTIN','gstin',c.gstin)}${field('UPI ID (for payment QR)','upi',c.upi)}</div>
+ <div class="row">${field('Currency symbol','currency',c.currency)}<label>Selling prices<select id="gstIncl"><option value="1" ${c.gstIncl?'selected':''}>Include GST</option><option value="" ${c.gstIncl?'':'selected'}>GST added on top</option></select></label><label>Receipt paper<select id="paper">${['58mm','80mm','A4'].map(x=>`<option ${x===c.paper?'selected':''}>${x}</option>`).join('')}</select></label>${field('Receipt footer','footer',c.footer)}</div>
+ <div class="row"><button class="pri" data-a="saveCfg">Save settings</button></div></div>
+ <div class="two"><div class="panel"><h2>Notifications</h2><label style="flex:none;flex-direction:row;gap:8px"><input type="checkbox" id="notify" ${c.notify?'checked':''}> Pop-up alerts for new orders and low stock</label><label style="flex:none;flex-direction:row;gap:8px"><input type="checkbox" id="sound" ${c.sound?'checked':''}> Play a sound</label><div class="row"><button data-a="saveNotify">Save and test</button></div>${HOSTED_BY_CLAUDE?'<p class="mut">This preview shows alerts inside the app only. Phone pop-ups work in the server version while the app is open.</p>':''}</div>
+ <div class="panel"><h2>Printer and scanner</h2><p class="mut"><b>Scanner:</b> on the New bill screen, use your phone camera, or pair a USB or Bluetooth scanner that types like a keyboard.</p><p class="mut"><b>Printer:</b> ${HOSTED_BY_CLAUDE?'this preview cannot open the print window. Download the receipt and print that file, or use the server version.':'add your printer in the phone or computer settings, then choose it when printing a bill.'}</p>
+ <div class="row"><input class="grow" placeholder="Scan here to test the scanner" data-scan-test>${!HOSTED_BY_CLAUDE&&navigator.bluetooth?'<button data-a="bt">Connect Bluetooth thermal printer</button>':''}</div></div></div>
+ <div class="panel"><h2>WhatsApp auto orders</h2><p class="mut">Needs the server version and the official WhatsApp Business Platform (Cloud API). Set the webhook address to <code>https://your-domain/webhook</code> and subscribe to “messages”. Full steps are in the README file.</p></div>
+ <div class="panel"><h2>Backup</h2><p class="mut">Download a backup every week. Restoring replaces all current data.</p><div class="row"><button data-a="backup">Download backup</button><button data-a="restore">Restore backup</button></div></div>`}
+};
+
+const AFTER={
+billing(){const q=$('#q');q.oninput=drawPick;q.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const v=q.value.trim();if(!v)return;const hits=find(v);const p=S.products.find(x=>x.sku===v)||(hits.length===1?hits[0]:null);if(p){addToCart(p.id);q.value='';drawPick()}else toast('No single product matches '+v)}};
+ $('#cName').oninput=e=>cart.name=e.target.value;$('#cPhone').oninput=e=>cart.phone=e.target.value;
+ $('#dp').oninput=e=>{cart.dp=e.target.value;cart.da='';$('#da').value='';drawSum()};
+ $('#da').oninput=e=>{cart.da=e.target.value;cart.dp='';$('#dp').value='';drawSum()};
+ drawPick();drawCart()},
+bills(){const draw=()=>{const q=$('#bq').value.toLowerCase();const list=S.invoices.filter(i=>(i.no+' '+i.name+' '+i.phone).toLowerCase().includes(q));
+ $('#blist').innerHTML=table(['Bill','Date and time','Customer','Paid by','>Total',''],list.slice(0,200).map(i=>`<tr><td>#${i.no}</td><td>${dt(i.at)}</td><td>${esc(i.name||'Walk-in')}<div class="mut">${esc(i.phone)}</div></td><td>${PAY[i.mode]}${i.cancelled?' <span class="tag bad">Cancelled</span>':''}</td><td class="n">${money(i.total)}</td><td><button data-a="view" data-id="${i.id}">Open</button></td></tr>`),'No bills yet.')};$('#bq').oninput=draw;draw()},
+stock(){const draw=()=>{const list=find($('#sq').value).filter(p=>!$('#lowOnly').checked||p.qty<=p.low);
+ $('#slist').innerHTML=table(['Product','Barcode','>Stock','>Cost','>Price',''],list.map(p=>`<tr><td>${esc(p.name)} ${p.variant?`<span class="tag">${esc(p.variant)}</span>`:''}<div class="mut">${esc(p.cat)}${p.expiry?' · exp '+esc(p.expiry):''}</div></td><td>${esc(p.sku)}</td><td class="n"><span class="tag ${p.qty<=0?'bad':p.qty<=p.low?'warn':''}">${p.qty} ${esc(p.unit)}</span></td><td class="n">${money(p.cost)}</td><td class="n">${money(p.price)}</td><td style="white-space:nowrap"><button data-a="stockIn" data-id="${p.id}">Add stock</button> <button data-a="editProduct" data-id="${p.id}">Edit</button></td></tr>`),'No products found. Add your first product.')};$('#sq').oninput=draw;$('#lowOnly').onchange=draw;draw()},
+barcode(){}
+};
+
+const find=q=>{q=q.toLowerCase().trim();return S.products.filter(p=>(p.name+' '+p.sku+' '+p.cat+' '+p.variant).toLowerCase().includes(q))};
+function drawPick(){$('#pick').innerHTML=find($('#q').value).slice(0,60).map(p=>`<button data-a="add" data-id="${p.id}"><b>${esc(p.name)}</b><br>${money(p.price)} <span class="mut">${p.qty} ${esc(p.unit)} left</span></button>`).join('')||'<p class="mut">No product found. Add it under Stock.</p>'}
+function addToCart(id,q=1){const l=cart.items.find(x=>x.pid===id);if(l)l.qty=r2(l.qty+q);else cart.items.push({pid:id,qty:q});if(page==='billing')drawCart()}
+const cartLines=()=>cart.items.map(l=>{const p=S.products.find(x=>x.id===l.pid);return p&&{pid:p.id,name:p.name+(p.variant?' '+p.variant:''),unit:p.unit,qty:l.qty,price:p.price,cost:p.cost,gst:p.gst,stock:p.qty}}).filter(Boolean);
+const discount=lines=>{const sub=lines.reduce((a,l)=>a+l.price*l.qty,0);return cart.dp!==''?r2(sub*Math.min(num(cart.dp),100)/100):num(cart.da)};
+function drawCart(){$('#cart').innerHTML=table(['Item','>Qty','>Amount',''],cartLines().map(l=>`<tr><td>${esc(l.name)}<div class="mut">${money(l.price)}${l.qty>l.stock?' · <span class="tag bad">only '+l.stock+' in stock</span>':''}</div></td><td class="n"><input type="number" step="any" min="0" value="${l.qty}" data-qty="${l.pid}" style="width:72px" aria-label="Quantity"></td><td class="n" data-amt="${l.pid}">${money(r2(l.price*l.qty))}</td><td><button data-a="rm" data-id="${l.pid}" aria-label="Remove">✕</button></td></tr>`),'Tap a product or scan a barcode.');
+ $$('[data-qty]').forEach(i=>i.oninput=()=>{const id=i.dataset.qty;cart.items.find(x=>x.pid===id).qty=Math.max(num(i.value),0);const l=cartLines().find(x=>x.pid===id);$(`[data-amt="${id}"]`).textContent=money(r2(l.price*l.qty));drawSum()});drawSum()}
+function drawSum(){const lines=cartLines(),t=calc(lines,discount(lines),S.cfg.gstIncl);
+ $('#dp').placeholder=t.sub&&cart.dp===''?r2(t.disc/t.sub*100):'0';$('#da').placeholder=cart.da===''?t.disc:'0';
+ $('#sum').innerHTML=`<div class="row sb"><span class="mut">Subtotal ${money(t.sub)} · Discount ${money(t.disc)} · GST ${money(t.tax)}</span></div><div class="row sb"><b>To pay</b><span class="total">${money(t.total)}</span></div>`;
+ const box=$('#payBox');
+ if(cart.mode==='cash')box.innerHTML=`<div class="row">${field('Cash received','paid',cart.paid,'number')}<p id="chg"></p></div>`;
+ else if(cart.mode==='upi')box.innerHTML=S.cfg.upi?`<div style="background:#fff;padding:10px;width:max-content;border-radius:8px" id="qr"></div><p class="mut">Customer scans to pay ${money(t.total)} to ${esc(S.cfg.upi)}. Check the money arrived in your bank app before saving.</p>`:'<p class="mut">Add your UPI ID in Settings to show a payment QR here.</p>';
+ else if(cart.mode==='card')box.innerHTML=`${field('Slip / transaction number (optional)','ref',cart.ref)}<p class="mut">Take the payment on your card machine. Never type card numbers here.</p>`;
+ else box.innerHTML=`${field('Part paid now','paid',cart.paid,'number')}<p class="mut">The balance is added to this customer’s due. Name or mobile is required.</p>`;
+ if($('#qr')&&window.QRCode&&t.total>0)new QRCode($('#qr'),{text:`upi://pay?pa=${encodeURIComponent(S.cfg.upi).replace('%40','@')}&pn=${encodeURIComponent(S.cfg.name)}&am=${t.total.toFixed(2)}&cu=INR`,width:170,height:170});
+ const chg=()=>{if($('#chg'))$('#chg').textContent=cart.paid!==''?'Change to return: '+money(Math.max(num(cart.paid)-t.total,0)):''};chg();
+ if($('#paid'))$('#paid').oninput=e=>{cart.paid=e.target.value;chg()};if($('#ref'))$('#ref').oninput=e=>cart.ref=e.target.value}
+
+/* ---------- receipts, printing, files ---------- */
+const wa=(phone,text)=>{let p=String(phone).replace(/\D/g,'');if(p.length===10)p='91'+p;return'https://wa.me/'+p+'?text='+encodeURIComponent(text)};
+function receipt(i){const c=S.cfg;return`<div id="receipt"><div style="text-align:center"><b style="font-size:15px">${esc(c.name)}</b><br>${esc(c.address)}<br>${esc(c.phone)}${c.gstin?'<br>GSTIN '+esc(c.gstin):''}</div>
+<p>Bill #${i.no}${i.cancelled?' (CANCELLED)':''}<br>${dt(i.at)}<br>${esc(i.name||'Walk-in')} ${esc(i.phone)}</p>
+<table style="width:100%"><tr><th style="text-align:left">Item</th><th>Qty</th><th>Rate</th><th style="text-align:right">Amt</th></tr>${i.items.map(l=>`<tr><td>${esc(l.name)}</td><td>${l.qty}</td><td>${l.price}</td><td style="text-align:right">${r2(l.price*l.qty)}</td></tr>`).join('')}</table>
+<p style="text-align:right">Subtotal ${money(i.sub)}<br>Discount ${money(i.disc)}${i.sub?' ('+r2(i.disc/i.sub*100)+'%)':''}<br>GST${i.incl?' (included)':''} ${money(i.tax)}<br><b style="font-size:15px">TOTAL ${money(i.total)}</b><br>Paid by ${PAY[i.mode]}${i.due?'<br>Balance due '+money(i.due):''}</p><p style="text-align:center">${esc(c.footer)}</p></div>`}
+const billText=i=>`${S.cfg.name}\nBill #${i.no} · ${dt(i.at)}\n${i.items.map(l=>`${l.name} x ${l.qty} = ${money(r2(l.price*l.qty))}`).join('\n')}\nDiscount: ${money(i.disc)}\nTotal: ${money(i.total)} (${PAY[i.mode]})${i.due?'\nDue: '+money(i.due):''}\n${S.cfg.footer}`;
+async function save(filename,data){
+ if(HOSTED_BY_CLAUDE){if(!downloads)return toast('Downloads are not available in this view.');try{await downloads.save({filename,data});}catch(e){if(e.code!=='declined')toast('Could not download the file.')}return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+function printOut(html,filename){
+ const size=S.cfg.paper==='A4'?'A4':S.cfg.paper+' auto';
+ if(HOSTED_BY_CLAUDE)return save(filename,`<!doctype html><meta charset="utf-8"><style>@page{size:${size};margin:3mm}body{font:12px monospace}table{border-collapse:collapse}td,th{padding:3px;border-bottom:1px dashed #999}.lab{display:inline-block;border:1px dashed #999;padding:6px;margin:3px;text-align:center}</style>${html}`);
+ $('#dlg').close();$('#printarea').innerHTML=`<style>@page{size:${size};margin:3mm}</style>`+html;window.print()}
+const csv=rows=>'﻿'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[=+\-@]/.test(s)&&isNaN(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'}).join(',')).join('\r\n');
+function readCsv(t){const rows=[[]];let c='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===','){rows.at(-1).push(c);c=''}else if(ch==='\n'){rows.at(-1).push(c.replace(/\r$/,''));c='';rows.push([])}else c+=ch}rows.at(-1).push(c.replace(/\r$/,''));return rows.filter(r=>r.some(x=>x.trim()))}
+function pickFile(accept,cb){const i=document.createElement('input');i.type='file';i.accept=accept;i.onchange=()=>i.files[0]&&i.files[0].text().then(cb);i.click()}
+const COLS=['name','sku','cat','unit','cost','price','gst','qty','low','variant','expiry','supplier'];
+
+/* Bluetooth ESC/POS (common BLE thermal printers) */
+let btChar=null;
+async function btConnect(){const svcs=['000018f0-0000-1000-8000-00805f9b34fb','0000ff00-0000-1000-8000-00805f9b34fb','49535343-fe7d-4ae5-8fa9-9fafd205e455'];
+ const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:svcs});const g=await d.gatt.connect();
+ for(const s of await g.getPrimaryServices())for(const c of await s.getCharacteristics())if(c.properties.write||c.properties.writeWithoutResponse){btChar=c;return toast('Printer connected')}
+ toast('This printer is not supported over Bluetooth. Use normal printing.')}
+async function btPrint(i){const b=new TextEncoder().encode('\x1b@'+billText(i).replaceAll('₹','Rs ').replaceAll('·','-')+'\n\n\n\n');for(let k=0;k<b.length;k+=100)await btChar.writeValue(b.slice(k,k+100))}
+
+/* ---------- camera + keyboard-wedge scanner ---------- */
+const canLive=()=>!HOSTED_BY_CLAUDE&&window.isSecureContext&&!!navigator.mediaDevices;
+function scanned(code){const p=S.products.find(x=>x.sku===code);
+ if(!p){A.editProduct('');$('#f_sku').value=code;return toast('New barcode. Add this product once, then scanning will find it.')}
+ if(page!=='billing'){history.replaceState(null,'','#billing');render()}addToCart(p.id);toast(p.name+' added')}
+let buf='',last=0;
+addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,dialog'))return;const now=Date.now();if(now-last>80)buf='';last=now;
+ if(e.key==='Enter'){if(buf.length>3){e.preventDefault();scanned(buf)}buf=''}else if(e.key.length===1)buf+=e.key});
+const noScanner=()=>toast('Scanner did not load. Check the internet connection and reload.');
+async function camera(){if(!window.Html5Qrcode)return noScanner();
+ modal('<h2>Point at the barcode</h2><div id="cam"></div><div class="row"><button data-a="close">Close</button></div>');
+ const sc=new Html5Qrcode('cam');let done=false;
+ const started=sc.start({facingMode:'environment'},{fps:10,qrbox:{width:250,height:150}},code=>{if(done)return;done=true;$('#dlg').close();scanned(code)},()=>{});
+ $('#dlg').addEventListener('close',()=>started.then(()=>sc.stop()).catch(()=>{}),{once:true});
+ try{await started}catch(e){$('#dlg').close();toast('Camera did not open. Allow camera access, or use Take photo of barcode.')}}
+function photoScan(){if(!window.Html5Qrcode)return noScanner();
+ const i=document.createElement('input');i.type='file';i.accept='image/*';i.capture='environment';
+ i.onchange=async()=>{if(!i.files[0])return;toast('Reading barcode…');let box=$('#photoBox');if(!box){box=document.createElement('div');box.id='photoBox';box.hidden=true;document.body.append(box)}
+  try{scanned(await new Html5Qrcode('photoBox').scanFile(i.files[0],false))}catch(e){toast('No barcode found. Hold the phone level, fill the frame with the barcode and try again.')}};
+ i.click()}
+
+/* ---------- dialogs and actions ---------- */
+function modal(html){$('#dlg').innerHTML=`<div class="panel" style="border:0;padding:0">${html}</div>`;if(!$('#dlg').open)$('#dlg').showModal()}
+function viewBill(i){modal(`${receipt(i)}<div class="row"><button class="pri" data-a="print" data-id="${i.id}">${HOSTED_BY_CLAUDE?'Download receipt':'Print'}</button>${btChar?`<button data-a="btPrint" data-id="${i.id}">Bluetooth print</button>`:''}${i.phone?`<a class="btn" target="_blank" rel="noopener" href="${wa(i.phone,billText(i))}">Send on WhatsApp</a>`:''}${i.cancelled?'':`<button class="bad" data-a="cancelBill" data-id="${i.id}">Cancel bill</button>`}<button data-a="close">Close</button></div>`)}
+let busy=false;
+const A={
+ close(){$('#dlg').close()},
+ async clearSample(){await commit(s=>{delete s.sample;s.products=[];s.invoices=[];s.orders=[];s.customers=[];s.expenses=[];s.cfg.nextNo=1});cart=newCart();render()},
+ add(id){addToCart(id)}, rm(id){cart.items=cart.items.filter(x=>x.pid!==id);drawCart()},
+ mode(id){cart.mode=id;cart.paid='';$$('.pay button').forEach(b=>b.classList.toggle('on',b.dataset.id===id));drawSum()},
+ newBill(){cart=newCart();render()},
+ async checkout(){
+  const lines=cartLines().filter(l=>l.qty>0);if(!lines.length)return toast('Add at least one item.');
+  const t=calc(lines,discount(lines),S.cfg.gstIncl);const paid=cart.mode==='credit'?Math.min(num(cart.paid),t.total):t.total,due=r2(t.total-paid);
+  if(cart.mode==='cash'&&cart.paid!==''&&num(cart.paid)<t.total)return toast('Cash received is less than the total. Use Credit for part payment.');
+  if(due>0&&!cart.name.trim()&&!cart.phone.trim())return toast('Enter the customer name or mobile for credit.');
+  const short=lines.find(l=>l.qty>l.stock);if(short)return toast('Not enough stock of '+short.name+'. Add stock first.');
+  const was=low().map(p=>p.id),c={...cart};
+  const bill=await commit(s=>{const cu=upsertCustomer(s,c.name,c.phone);if(cu)cu.due=r2(cu.due+due);
+   const inv={id:uid(),no:s.cfg.nextNo++,at:Date.now(),name:c.name.trim()||(cu?cu.name:''),phone:c.phone.trim(),cid:cu?cu.id:'',mode:c.mode,ref:c.ref,incl:s.cfg.gstIncl,due,items:lines.map(({stock,...l})=>l),...t};
+   s.invoices.unshift(inv);for(const l of lines){const p=s.products.find(x=>x.id===l.pid);if(p)p.qty=r2(p.qty-l.qty)}
+   const o=s.orders.find(x=>x.id===c.orderId);if(o)o.status='billed';return inv});
+  cart=newCart();render();viewBill(bill);
+  const now=low().filter(p=>!was.includes(p.id));if(now.length)alertUser('Low stock',now.map(p=>p.name+' ('+p.qty+' left)').join(', '))},
+ view(id){viewBill(S.invoices.find(i=>i.id===id))},
+ print(id){const i=S.invoices.find(x=>x.id===id);printOut(receipt(i),'bill-'+i.no+'.html')},
+ btPrint(id){btPrint(S.invoices.find(x=>x.id===id)).catch(()=>toast('Printer did not respond. Connect it again.'))},
+ bt(){btConnect().catch(()=>toast('Printer not connected.'))},
+ async cancelBill(id,b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to cancel bill';return}
+  await commit(s=>{const i=s.invoices.find(x=>x.id===id);if(!i||i.cancelled)return;i.cancelled=true;for(const l of i.items){const p=s.products.find(x=>x.id===l.pid);if(p)p.qty=r2(p.qty+l.qty)}const c=s.customers.find(x=>x.id===i.cid);if(c)c.due=r2(c.due-i.due)});
+  A.close();render();toast('Bill cancelled and stock returned')},
+ async addOrder(){const text=$('#oText').value.trim();if(!text)return toast('Paste or type the order first.');await addOrder({name:$('#oName').value.trim(),phone:$('#oPhone').value.trim(),text});render();alertUser('New order','Draft bill is ready')},
+ openOrder(id){const o=S.orders.find(x=>x.id===id);cart=newCart();cart.name=o.name;cart.phone=o.phone;cart.orderId=id;o.items.forEach(l=>addToCart(l.pid,l.qty));location.hash='billing'},
+ async dropOrder(id,b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to reject';return}await commit(s=>{const o=s.orders.find(x=>x.id===id);if(o)o.status='rejected'});render()},
+ editProduct(id){const p=S.products.find(x=>x.id===id)||{name:'',sku:'',cat:'',unit:'pc',cost:'',price:'',gst:0,qty:'',low:5,variant:'',expiry:'',supplier:''};
+  const t=S.cfg.type,vl=/Cloth/.test(t)?'Size / colour':/Electr/.test(t)?'Model / warranty':/Medical/.test(t)?'Batch number':'Variant';
+  modal(`<h2>${id?'Edit':'Add'} product</h2><div class="row">${field('Name','f_name',p.name)}${field('Barcode (blank = make one)','f_sku',p.sku)}${field('Category','f_cat',p.cat)}</div>
+  <div class="row"><label>Unit<select id="f_unit">${['pc','kg','L','m','box','pack','dozen','pair','plate'].map(u=>`<option ${u===p.unit?'selected':''}>${u}</option>`).join('')}</select></label>${field('Cost price (without GST)','f_cost',p.cost,'number')}${field('Selling price','f_price',p.price,'number')}${field('GST %','f_gst',p.gst,'number')}</div>
+  <div class="row">${field('Stock now','f_qty',p.qty,'number')}${field('Low stock alert at','f_low',p.low,'number')}${field(vl,'f_variant',p.variant)}${field('Expiry date','f_expiry',p.expiry,'date')}${field('Supplier','f_supplier',p.supplier)}</div>
+  <div class="row"><button class="pri" data-a="saveProduct" data-id="${id||''}">Save product</button>${id?`<button class="bad" data-a="delProduct" data-id="${id}">Delete</button>`:''}<button data-a="close">Close</button></div>`)},
+ async saveProduct(id){const o={};for(const k of COLS)o[k]=$('#f_'+k).value.trim();for(const k of['cost','price','gst','qty','low'])o[k]=Math.max(num(o[k]),0);
+  if(!o.name)return toast('Enter the product name.');if(!o.sku)o.sku=String(Date.now()).slice(-10);
+  if(S.products.some(p=>p.sku===o.sku&&p.id!==id))return toast('Another product already has this barcode.');
+  await commit(s=>{const p=s.products.find(x=>x.id===id);if(p)Object.assign(p,o);else s.products.push({id:uid(),...o})});A.close();render()},
+ async delProduct(id,b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete';return}await commit(s=>{s.products=s.products.filter(p=>p.id!==id)});A.close();render()},
+ stockIn(id){const p=S.products.find(x=>x.id===id);modal(`<h2>Add stock: ${esc(p.name)}</h2><div class="row">${field('Quantity received ('+esc(p.unit)+')','in_q','','number')}${field('Cost price per '+esc(p.unit),'in_c',p.cost,'number')}</div><div class="row"><button class="pri" data-a="doStockIn" data-id="${id}">Add to stock</button><button data-a="close">Close</button></div>`)},
+ async doStockIn(id){const q=num($('#in_q').value),c=num($('#in_c').value);if(q<=0)return toast('Enter the quantity received.');
+  await commit(s=>{const p=s.products.find(x=>x.id===id);const have=Math.max(p.qty,0);p.cost=r2((have*p.cost+q*c)/(have+q));p.qty=r2(p.qty+q)});A.close();render();toast('Stock added')},
+ receive(id){const c=S.customers.find(x=>x.id===id);modal(`<h2>Receive from ${esc(c.name)}</h2>${field('Amount (due '+money(c.due)+')','rcv',c.due,'number')}<div class="row"><button class="pri" data-a="doReceive" data-id="${id}">Record payment</button><button data-a="close">Close</button></div>`)},
+ async doReceive(id){const v=num($('#rcv').value);if(v<=0)return toast('Enter an amount.');await commit(s=>{const c=s.customers.find(x=>x.id===id);c.due=r2(Math.max(c.due-v,0))});A.close();render();toast('Payment recorded')},
+ async addExpense(){const name=$('#eName').value.trim(),amt=num($('#eAmt').value),date=$('#eDate').value;if(!name||amt<=0||!date)return toast('Enter what, amount and date.');await commit(s=>s.expenses.push({id:uid(),name,amt,date}));render()},
+ async delExpense(id,b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again';return}await commit(s=>{s.expenses=s.expenses.filter(e=>e.id!==id)});render()},
+ exportProducts(){save('products.csv',csv([COLS,...S.products.map(p=>COLS.map(k=>p[k]))]))},
+ exportSales(){save('sales.csv',csv([['bill','date','customer','mobile','payment','subtotal','discount','gst','total','due','profit','cancelled'],...S.invoices.map(i=>[i.no,dt(i.at),i.name,i.phone,i.mode,i.sub,i.disc,i.tax,i.total,i.due,i.profit,i.cancelled?'yes':''])]))},
+ reorder(){save('reorder.csv',csv([['name','in stock','alert at','suggested order','supplier'],...low().map(p=>[p.name,p.qty,p.low,Math.max(r2(p.low*2-p.qty),1),p.supplier])]))},
+ importCsv(){pickFile('.csv',async t=>{const[h,...rows]=readCsv(t.replace(/^﻿/,''));const keys=h.map(x=>x.trim().toLowerCase());if(!keys.includes('name'))return toast('The CSV needs a "name" column. Export once to see the format.');
+  const n=await commit(s=>{let n=0;for(const r of rows){const o={};keys.forEach((k,i)=>{if(COLS.includes(k))o[k]=(r[i]||'').trim()});if(!o.name)continue;for(const k of['cost','price','gst','qty','low'])if(k in o)o[k]=Math.max(num(o[k]),0);
+   const p=s.products.find(x=>(o.sku&&x.sku===o.sku)||x.name.toLowerCase()===o.name.toLowerCase());if(p)Object.assign(p,o,{sku:o.sku||p.sku});else s.products.push({id:uid(),cat:'',unit:'pc',cost:0,price:0,gst:0,qty:0,low:5,variant:'',expiry:'',supplier:'',...o,sku:o.sku||String(Date.now()).slice(-8)+n});n++}return n});render();toast(n+' products imported')})},
+ labels(){const p=S.products.find(x=>x.id===$('#bp').value);if(!p)return toast('Add a product first.');if(!window.JsBarcode)return toast('Barcode tool did not load. Check the internet connection.');
+  const n=Math.min(Math.max(num($('#bn').value),1),100);$('#labels').innerHTML=Array.from({length:n},()=>`<div class="lab"><b>${esc(p.name)}</b><br>${money(p.price)}<br><svg></svg></div>`).join('');
+  try{$$('#labels svg').forEach(s=>JsBarcode(s,p.sku,{format:'CODE128',height:40,width:1.4,fontSize:12,margin:2}))}catch(e){toast('This barcode has characters that cannot be printed. Edit it under Stock.')}},
+ printLabels(){const h=$('#labels').innerHTML;if(!h)return toast('Make labels first.');printOut(h,'barcode-labels.html')},
+ camera(){camera()},
+ photo(){photoScan()},
+ async saveCfg(){const o={};for(const k of['name','type','phone','address','gstin','upi','currency','paper','footer'])o[k]=$('#'+k).value.trim();o.gstIncl=!!$('#gstIncl').value;o.name=o.name||'My Shop';await commit(s=>Object.assign(s.cfg,o));render();toast('Settings saved')},
+ async saveNotify(){const n=$('#notify').checked,so=$('#sound').checked;if(n&&!HOSTED_BY_CLAUDE&&window.Notification)await Notification.requestPermission();await commit(s=>{s.cfg.notify=n;s.cfg.sound=so});alertUser('Test alert','Notifications are set')},
+ backup(){save('shop-backup-'+ymd(Date.now())+'.json',JSON.stringify(S))},
+ restore(){pickFile('.json',async t=>{let d;try{d=JSON.parse(t);if(!d.cfg||!['products','invoices','customers','orders','expenses'].every(k=>Array.isArray(d[k])))throw 0}catch(e){return toast('That file is not a shop backup.')}
+  modal(`<h2>Replace all data?</h2><p>The backup has ${d.products.length} products and ${d.invoices.length} bills.</p><div class="row"><button class="pri" data-a="doRestore">Restore backup</button><button data-a="close">Close</button></div>`);
+  A.doRestore=async()=>{await commit(s=>{for(const k in s)delete s[k];Object.assign(s,d)});A.close();render();toast('Backup restored')}})},
+ async login(){pin=$('#pin').value;try{localStorage.setItem('pin',pin)}catch(e){}start()}
+};
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||busy)return;busy=true;try{await A[b.dataset.a](b.dataset.id,b)}catch(err){console.error(err)}busy=false});
+addEventListener('hashchange',render);
+
+/* ---------- start ---------- */
+async function pull(){ /* orders received by the server webhook */
+ try{const list=await(await api('/api/inbox')).json();if(!list.length)return;let added=0;for(const m of list)if(await addOrder({wid:m.id,name:m.name,phone:m.phone,text:m.text,at:m.at}))added++;
+  await api('/api/inbox/ack',{method:'POST',body:JSON.stringify({ids:list.map(m=>m.id)})});
+  if(added){alertUser('New WhatsApp order',list.at(-1).name||list.at(-1).phone);refresh()}}catch(e){status('Offline')}}
+function refresh(){if(!$('#dlg').open&&!document.activeElement.matches('input,textarea,select'))render()}
+let timer;
+async function start(){
+ try{
+  if(HOSTED_BY_CLAUDE){[db,downloads]=await Promise.all([window.claude.use('db'),window.claude.use('downloads')])}
+  const l=await Store.load();ver=l.v;S=l.data||sample();status('Ready');render();
+  if(SERVER){clearInterval(timer);pull();timer=setInterval(pull,10000)}
+ }catch(e){
+  if(e.pin){$('#main').innerHTML=`<div class="panel"><h2>Enter shop password</h2>${field('Password','pin','','password')}<div class="row"><button class="pri" data-a="login">Open shop</button></div><p class="mut">${e.wait?'Too many wrong tries. Wait a few minutes.':pin?'That password did not work.':''}</p></div>`;return}
+  console.error(e);$('#main').innerHTML='<div class="panel"><h2>Could not load your shop data</h2><p>Nothing has been changed. Check the connection and reload the page.</p></div>'}
+}
+start();
+</script>
