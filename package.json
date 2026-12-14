@@ -1,0 +1,14 @@
+{
+  "name": "dukaan-shop-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Inventory, billing, and WhatsApp orders app for small shops",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
